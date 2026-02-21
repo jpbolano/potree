@@ -60,6 +60,15 @@ uniform int clipMethod;
 	uniform mat4 uClipPolygonWVP[num_clippolygons];
 #endif
 
+#ifdef num_paintpolygons
+    uniform float uPaintSourceClasses[32 * num_paintpolygons];  // 32 classes per volume
+    uniform float uPaintSourceClassCount[num_paintpolygons];
+    uniform float uPaintTargetClass[num_paintpolygons];
+    uniform int uPaintPolygonVCount[num_paintpolygons];
+    uniform vec3 uPaintPolygonVertices[8 * num_paintpolygons];  // 8 vertices per volume
+    uniform mat4 uPaintPolygonWVP[num_paintpolygons];
+#endif
+
 
 uniform float size;
 uniform float minSize;
@@ -439,11 +448,79 @@ vec3 getElevation(){
 	return cElevation;
 }
 
+#ifdef num_paintpolygons
+bool pointInPaintPolygon(vec3 point, int polyIdx) {
+    mat4 wvp = uPaintPolygonWVP[polyIdx];
+    
+    vec4 pointNDC = wvp * vec4(point, 1.0);
+    pointNDC.xy = pointNDC.xy / pointNDC.w;
+
+    int vertexCount = uPaintPolygonVCount[polyIdx];
+    
+    int j = vertexCount - 1;
+    bool c = false;
+    
+    for(int i = 0; i < 8; i++) {
+        if(i == vertexCount) {
+            break;
+        }
+
+        // Calculate vertex index for this volume
+        int vertexOffset = polyIdx * 8;
+        vec3 verti = uPaintPolygonVertices[vertexOffset + i];
+        vec3 vertj = uPaintPolygonVertices[vertexOffset + j];
+
+        if( ((verti.y > pointNDC.y) != (vertj.y > pointNDC.y)) && 
+            (pointNDC.x < (vertj.x-verti.x) * (pointNDC.y-verti.y) / (vertj.y-verti.y) + verti.x) ) {
+            c = !c;
+        }
+        j = i;
+    }
+
+    return c;
+}
+#endif
+
+#ifdef num_paintpolygons
+bool matchesPaintSourceClass(float pointClass, int volumeIdx) {
+    int offset = volumeIdx * 32;  // Each volume has 32 source class slots
+    float classCount = uPaintSourceClassCount[volumeIdx];
+    
+    for(int i = 0; i < 32; i++) {
+        if(float(i) >= classCount) {
+            break;
+        }
+        if(pointClass == uPaintSourceClasses[offset + i]) {
+            return true;
+        }
+    }
+    return false;
+}
+#endif
+
 vec4 getClassification(){
-	vec2 uv = vec2(classification / 255.0, 0.5);
-	vec4 classColor = texture2D(classificationLUT, uv);
-	
-	return classColor;
+    float classValue = classification;
+    
+    #ifdef num_paintpolygons
+        // Check each paint volume
+        for(int p = 0; p < num_paintpolygons; p++) {
+            if(p >= num_paintpolygons) break;
+            
+            // Check if point's classification matches any source class for this volume
+            if(matchesPaintSourceClass(classValue, p)) {
+                // Check if point is inside the paint polygon
+                if(pointInPaintPolygon(position, p)) {
+                    classValue = uPaintTargetClass[p];
+                    break; // Stop after first match
+                }
+            }
+        }
+    #endif
+    
+    vec2 uv = vec2(classValue / 255.0, 0.5);
+    vec4 classColor = texture2D(classificationLUT, uv);
+    
+    return classColor;
 }
 
 vec3 getReturns(){

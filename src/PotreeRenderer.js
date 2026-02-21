@@ -809,6 +809,99 @@ export class Renderer {
 				}
 			}
 
+			{ // Paint Polygons
+    if(material.paintVolumes && material.paintVolumes.length > 0){
+        
+        const numVolumes = material.paintVolumes.length;
+        
+        // Prepare arrays for all volumes
+        let allSourceClasses = new Float32Array(32 * numVolumes);
+        let allSourceClassCounts = new Float32Array(numVolumes);
+        let allTargetClasses = new Float32Array(numVolumes);
+        let allVertexCounts = new Int32Array(numVolumes);
+        let allVertices = new Float32Array(8 * 3 * numVolumes);
+        let allWVPMatrices = [];
+        
+        // Fill arrays with data from each volume
+        for(let v = 0; v < numVolumes; v++) {
+            const paintVol = material.paintVolumes[v];
+            
+            // Source classes for this volume (32 slots per volume)
+            const sourceOffset = v * 32;
+            for(let j = 0; j < Math.min(paintVol.sourceClasses.length, 32); j++){
+                allSourceClasses[sourceOffset + j] = paintVol.sourceClasses[j];
+            }
+            
+            // Source class count
+            allSourceClassCounts[v] = paintVol.sourceClasses.length;
+            
+            // Target class
+            allTargetClasses[v] = paintVol.targetClass;
+            
+            // Vertex count
+            allVertexCounts[v] = paintVol.markers.length;
+            
+            // Vertices (8 vertices * 3 coords per volume)
+            const vertexOffset = v * 8 * 3;
+            for(let j = 0; j < paintVol.markers.length; j++){
+                allVertices[vertexOffset + j * 3 + 0] = paintVol.markers[j].position.x;
+                allVertices[vertexOffset + j * 3 + 1] = paintVol.markers[j].position.y;
+                allVertices[vertexOffset + j * 3 + 2] = paintVol.markers[j].position.z;
+            }
+            
+            // WVP matrix
+            let view = paintVol.viewMatrix;
+            let proj = paintVol.projMatrix;
+            let worldViewProj = proj.clone().multiply(view).multiply(world);
+            allWVPMatrices.push(worldViewProj);
+        }
+        
+        // Upload all data to GPU
+        
+        // Upload target classes
+        const lPaintTargetClass = shader.uniformLocations["uPaintTargetClass[0]"];
+        if(lPaintTargetClass){
+            gl.uniform1fv(lPaintTargetClass, allTargetClasses);
+        }
+
+        // Upload source classes array
+        const lPaintSourceClasses = shader.uniformLocations["uPaintSourceClasses[0]"];
+        if(lPaintSourceClasses){
+            gl.uniform1fv(lPaintSourceClasses, allSourceClasses);
+        }
+
+        // Upload source class counts
+        const lPaintSourceClassCount = shader.uniformLocations["uPaintSourceClassCount[0]"];
+        if(lPaintSourceClassCount){
+            gl.uniform1fv(lPaintSourceClassCount, allSourceClassCounts);
+        }
+
+        // Upload polygon vertex counts
+        const lPaintPolygonVCount = shader.uniformLocations["uPaintPolygonVCount[0]"];
+        if(lPaintPolygonVCount){
+            gl.uniform1iv(lPaintPolygonVCount, allVertexCounts);
+        }
+
+        // Upload WVP matrices
+        const lPaintPolygonWVP = shader.uniformLocations["uPaintPolygonWVP[0]"];
+        if(lPaintPolygonWVP){
+            let flattenedMatrices = [].concat(...allWVPMatrices.map(m => m.elements));
+            gl.uniformMatrix4fv(lPaintPolygonWVP, false, flattenedMatrices);
+        }
+
+        // Upload polygon vertices
+        const lPaintPolygonVertices = shader.uniformLocations["uPaintPolygonVertices[0]"];
+        if(lPaintPolygonVertices){
+            gl.uniform3fv(lPaintPolygonVertices, allVertices);
+        }
+        
+        // Debug log only for first node
+        if(i === 0) {
+            console.log(`Uploaded ${numVolumes} paint volume(s) to GPU`);
+        }
+    }
+}
+
 
 			//shader.setUniformMatrix4("modelMatrix", world);
 			//shader.setUniformMatrix4("modelViewMatrix", worldView);

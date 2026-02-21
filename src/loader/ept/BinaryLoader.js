@@ -13,8 +13,9 @@ export class EptBinaryLoader {
 
 	load(node) {
 		if (node.loaded) return;
-
-		let url = node.url() + this.extension();
+		const { Key } = window.Copc;
+		const keyString = Key.toString(node.key);
+		const url = `${node.owner.base}/ept-data/${keyString}${this.extension()}`;
 
 		let xhr = XHRFactory.createXMLHttpRequest();
 		xhr.open('GET', url, true);
@@ -44,6 +45,9 @@ export class EptBinaryLoader {
 		let worker = Potree.workerPool.getWorker(workerPath);
 
 		worker.onmessage = function(e) {
+
+			console.log("Data from worker:", e.data);
+			console.log("First point position:", e.data.position[0], e.data.position[1], e.data.position[2]);
 			let g = new THREE.BufferGeometry();
 			let numPoints = e.data.numPoints;
 
@@ -102,10 +106,11 @@ export class EptBinaryLoader {
 		let toArray = (v) => [v.x, v.y, v.z];
 		let message = {
 			buffer: buffer,
-			schema: node.ept.schema,
-			scale: node.ept.eptScale,
-			offset: node.ept.eptOffset,
-			mins: toArray(node.key.b.min)
+			schema: node.owner.ept.schema,
+			// scale: node.owner.ept.eptScale,
+			scale: [0.001, 0.001, 0.001], // TODO: fix hardcoded scale
+			offset: node.owner.offset,
+			mins: node.bounds.slice(0, 3)
 		};
 
 		worker.postMessage(message, [message.buffer]);

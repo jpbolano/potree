@@ -1,0 +1,172 @@
+/**
+ * Classification Paint UI Styles
+ * Place in: build/potree/classification-paint-ui.css
+ */
+
+.paint-ui-panel {
+    position: fixed;
+    top: 80px;
+    right: 20px;
+    width: 300px;
+    background: rgba(42, 42, 42, 0.95);
+    border: 1px solid #666;
+    border-radius: 8px;
+    padding: 15px;
+    font-family: Arial, sans-serif;
+    font-size: 13px;
+    color: #fff;
+    z-index: 10000;  /* Very high z-index to ensure it's on top */
+    box-shadow: 0 4px 12px rgba(0,0,0,0.3);
+    backdrop-filter: blur(5px);
+    max-height: 80vh;
+    overflow-y: auto;
+    pointer-events: auto;  /* Ensure panel can receive clicks */
+}
+
+.paint-header {
+    display: flex;
+    align-items: center;
+    margin-bottom: 15px;
+}
+
+.paint-header h3 {
+    margin: 0;
+    color: #4CAF50;
+    font-size: 16px;
+}
+
+.paint-btn {
+    padding: 6px 12px;
+    background: #333;
+    color: #fff;
+    border: 1px solid #666;
+    border-radius: 4px;
+    cursor: pointer;
+    font-size: 12px;
+    transition: background 0.2s;
+}
+
+.paint-btn:hover {
+    background: #444;
+}
+
+.paint-btn-primary {
+    background: #4CAF50;
+    margin-left: auto;
+}
+
+.paint-btn-primary:hover {
+    background: #45a049;
+}
+
+.paint-btn-active {
+    background: #f44336;
+    margin-left: auto;
+}
+
+.paint-btn-active:hover {
+    background: #da190b;
+}
+
+.paint-btn-action {
+    flex: 1;
+}
+
+.paint-section {
+    margin-bottom: 15px;
+}
+
+.paint-label {
+    display: block;
+    margin-bottom: 8px;
+    font-weight: bold;
+    font-size: 12px;
+}
+
+.paint-select {
+    width: 100%;
+    padding: 8px;
+    background: #333;
+    color: #fff;
+    border: 1px solid #666;
+    border-radius: 4px;
+    font-size: 12px;
+    cursor: pointer;
+}
+
+.paint-select:hover {
+    background: #3a3a3a;
+}
+
+.source-classes-container {
+    max-height: 120px;
+    overflow-y: auto;
+    background: #333;
+    border: 1px solid #666;
+    border-radius: 4px;
+    padding: 8px;
+}
+
+.source-classes-container::-webkit-scrollbar {
+    width: 8px;
+}
+
+.source-classes-container::-webkit-scrollbar-track {
+    background: #2a2a2a;
+    border-radius: 4px;
+}
+
+.source-classes-container::-webkit-scrollbar-thumb {
+    background: #666;
+    border-radius: 4px;
+}
+
+.source-classes-container::-webkit-scrollbar-thumb:hover {
+    background: #777;
+}
+
+.source-class-item {
+    margin-bottom: 4px;
+}
+
+.source-class-item label {
+    display: flex;
+    align-items: center;
+    cursor: pointer;
+    font-size: 11px;
+    padding: 2px 4px;
+    border-radius: 3px;
+    transition: background 0.2s;
+}
+
+.source-class-item label:hover {
+    background: rgba(255, 255, 255, 0.1);
+}
+
+.source-class-item input {
+    margin-right: 8px;
+    cursor: pointer;
+}
+
+.paint-actions {
+    display: flex;
+    gap: 8px;
+}
+
+.paint-status {
+    background: #333;
+    padding: 8px;
+    border-radius: 4px;
+    font-size: 11px;
+    color: #ccc;
+    min-height: 40px;
+    line-height: 1.4;
+    word-wrap: break-word;
+}
+
+.paint-tip {
+    font-size: 11px;
+    color: #888;
+    text-align: center;
+    line-height: 1.4;
+}

@@ -5,15 +5,55 @@ export class EptLaszipLoader {
 		if (node.loaded) return;
 
 		const { Key } = window.Copc
+		const keyString = Key.toString(node.key);
 
 		const url = `${node.owner.base}/ept-data/${Key.toString(node.key)}.laz`
 		const response = await fetch(url);
 		const buffer = await response.arrayBuffer();
-		this.parse(node, buffer);
+
+		const classificationAddon = await this.loadClassificationAddon(node, keyString);
+		this.parse(node, buffer, classificationAddon);
 	}
 
-	async parse(node, compressed){
-		let handler = new EptLazBatcher(node);
+	async loadClassificationAddon(node, keyString) {
+		// FIXED: Use the getter we added to the node
+		const addonInfo = node.classificationAddon;
+		
+		if (!addonInfo) {
+			console.log(`No classification addon info for tile ${keyString}`);
+			return null;
+		}
+		
+		try {
+			const addonUrl = `${addonInfo.baseUrl}/ept-data/${keyString}.bin`;
+			console.log(`Loading classification addon from: ${addonUrl}`);
+			
+			const response = await fetch(addonUrl);
+			if (response.ok) {
+				const buffer = await response.arrayBuffer();
+				const addonData = new Uint8Array(buffer);
+				console.log(`✅ Loaded classification addon: ${addonData.length} bytes`);
+				
+				// Log some sample values for debugging
+				const sampleValues = Array.from(addonData.slice(0, 10));
+				console.log(`Sample classification values: [${sampleValues.join(', ')}]`);
+				
+				return addonData;
+			} else {
+				console.log(`❌ Failed to fetch addon: ${response.status} ${response.statusText}`);
+			}
+		} catch (e) {
+			console.warn(`Failed to load classification addon for tile ${keyString}:`, e);
+		}
+		
+		return null;
+	}
+
+	async parse(node, compressed, classificationAddon = null){
+		if (classificationAddon) {
+			console.log(`📦 Passing classification addon to worker: ${classificationAddon.length} values`);
+		}
+		let handler = new EptLazBatcher(node, classificationAddon);
 
 		try {
 			const { Bounds, Las } = Copc
@@ -33,6 +73,7 @@ export class EptLaszipLoader {
 				eb,
 				pointCount: header.pointCount,
 				nodemin: Bounds.min(node.bounds),
+				classificationAddon: classificationAddon,
 			}
 			handler.push(message)
 		} catch (e) {
@@ -82,10 +123,29 @@ export class CopcLaszipLoader {
 };
 
 export class EptLazBatcher {
-	constructor(node) { this.node = node; }
+	constructor(node, classificationAddon = null) {
+		 this.node = node; 
+		 this.classificationAddon = classificationAddon;
+		 if (classificationAddon) {
+			console.log(`🎯 Batcher received classification addon: ${classificationAddon.length} values`);
+
+			const nonZeroCount = Array.from(classificationAddon).filter(v => v !== 0).length;
+			console.log(`   - Non-zero values: ${nonZeroCount}/${classificationAddon.length}`);
+		}
+	}
 
 	push(las) {
-		const { isFullFile, compressed, header, eb, pointCount, nodemin } = las
+		const { isFullFile, compressed, header, eb, pointCount, nodemin, classificationAddon } = las
+
+		const activeAddon = classificationAddon || this.classificationAddon;
+		
+		if (activeAddon) {
+			console.log(`🚀 Sending to worker with classification addon: ${activeAddon.length} values`);
+			const nonZeroCount = Array.from(activeAddon).filter(v => v !== 0).length;
+			console.log(`   - Non-zero values in addon: ${nonZeroCount}/${activeAddon.length}`);
+		} else {
+			console.log(`❌ No addon data to send to worker`);
+		}
 
 		let workerPath = Potree.scriptPath +
 			'/workers/EptLaszipDecoderWorker.js';
@@ -105,6 +165,17 @@ export class EptLazBatcher {
 			let pointSourceIds = new Uint16Array(e.data.pointSourceId);
 			let indices = new Uint8Array(e.data.indices);
 			let gpsTime = new Float32Array(e.data.gpsTime);
+
+			const sampleClassifications = Array.from(classifications.slice(0, 20));
+			console.log(`📊 Final classification values: [${sampleClassifications.join(', ')}]`);
+			
+			// Count unique classification values
+			const classificationCounts = {};
+			for (let i = 0; i < classifications.length; i++) {
+				const val = classifications[i];
+				classificationCounts[val] = (classificationCounts[val] || 0) + 1;
+			}
+			console.log(`📊 Classification distribution:`, classificationCounts);
 
 			g.setAttribute('position',
 					new THREE.BufferAttribute(positions, 3));
@@ -156,7 +227,7 @@ export class EptLazBatcher {
 			Potree.workerPool.returnWorker(workerPath, worker);
 		};
 
-		let message = { isFullFile, compressed, header, eb, pointCount, nodemin };
+		let message = { isFullFile, compressed, header, eb, pointCount, nodemin, classificationAddon: classificationAddon || this.classificationAddon };
 
 		worker.postMessage(message, [message.compressed]);
 	};

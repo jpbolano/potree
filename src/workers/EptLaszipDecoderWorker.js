@@ -9,7 +9,26 @@ async function readUsingDataView(event) {
 	performance.mark("laslaz-start");
 
 	// TODO: Handle extra-bytes.
-	const { isFullFile, compressed, header, eb, pointCount, nodemin } = event.data
+	const { isFullFile, compressed, header, eb, pointCount, nodemin, classificationAddon} = event.data
+
+	console.log(`🔧 Worker received data:`, {
+		pointCount,
+		hasClassificationAddon: !!classificationAddon,
+		addonLength: classificationAddon ? classificationAddon.length : 0,
+		addonType: classificationAddon ? classificationAddon.constructor.name : 'none'
+	});
+
+	// Debug addon data in worker
+	if (classificationAddon) {
+		const addonArray = new Uint8Array(classificationAddon);
+		const nonZeroCount = Array.from(addonArray).filter(v => v !== 0).length;
+		const sampleValues = Array.from(addonArray.slice(0, 20));
+		console.log(`🔧 Worker addon analysis:`, {
+			totalValues: addonArray.length,
+			nonZeroValues: nonZeroCount,
+			sampleValues: sampleValues
+		});
+	}
 	const { pointDataRecordFormat, pointDataRecordLength } = header
 
 	// Note that for the chunk version, we use the point count passed in the
@@ -92,6 +111,38 @@ async function readUsingDataView(event) {
 		range[1] = Math.max(range[1], value)
 	}
 
+	let hasClassificationOverride = false;
+	let addonArray = null;
+	let originalClassCounts = {};
+	let finalClassCounts = {};
+	
+	if (classificationAddon) {
+		// Handle different data types that might come from transfer
+		if (classificationAddon instanceof ArrayBuffer) {
+			addonArray = new Uint8Array(classificationAddon);
+		} else if (classificationAddon instanceof Uint8Array) {
+			addonArray = classificationAddon;
+		} else if (classificationAddon.buffer) {
+			addonArray = new Uint8Array(classificationAddon.buffer);
+		}
+		
+		if (addonArray && addonArray.length === pointCount) {
+			hasClassificationOverride = true;
+			console.log(`✅ Classification addon validated in worker: ${addonArray.length} values`);
+			const firstTen = Array.from(addonArray.slice(0, 10));
+			console.log(`🔍 First 10 addon values: [${firstTen.join(', ')}]`);
+		} else {
+			console.error(`❌ Classification addon validation failed:`, {
+				addonLength: addonArray ? addonArray.length : 0,
+				expectedLength: pointCount,
+				addonType: classificationAddon ? classificationAddon.constructor.name : 'none'
+			});
+		}
+	}
+	const classificationArray = new Uint8Array(pointCount);
+	let overrideCount = 0;
+	let debugCount = 0;
+
 	for (let i = 0; i < pointCount; i++) {
 		views.indices[i] = i;
 
@@ -120,8 +171,18 @@ async function readUsingDataView(event) {
 		views.numberOfReturns[i] = get.numberOfReturns(i)
 		update(ranges.numberOfReturns, views.numberOfReturns[i])
 
-		views.classification[i] = get.classification(i)
-		update(ranges.classification, views.classification[i])
+		const originalClass = get.classification(i);
+		let finalClass = originalClass;
+		
+		// Apply override
+		if (hasClassificationOverride && addonArray[i] !== 0) {
+			finalClass = addonArray[i];
+			overrideCount++;
+		}
+		
+		// CRITICAL: Write to our separate array
+		classificationArray[i] = finalClass;
+		update(ranges.classification, finalClass)
 
 		views.classification[i] = get.classification(i)
 		update(ranges.classification, views.classification[i])
@@ -148,6 +209,27 @@ async function readUsingDataView(event) {
 			views.color16[3 * i + 2] = b
 		}
 	}
+
+	for (let i = 0; i < pointCount; i++) {
+		views.classification[i] = classificationArray[i];
+	}
+
+	// Verify the copy worked
+	const verifyCounts = {};
+	for (let i = 0; i < pointCount; i++) {
+		const val = views.classification[i];
+		verifyCounts[val] = (verifyCounts[val] || 0) + 1;
+	}
+
+	console.log(`🎯 Worker processing summary:`, {
+		totalPoints: pointCount,
+		overridesApplied: overrideCount,
+		classificationRange: ranges.classification,
+		actualBufferContents: verifyCounts
+	});
+
+	const sampleActual = Array.from(views.classification.slice(0, 20));
+	console.log(`🔍 First 20 values in classification buffer: [${sampleActual.join(', ')}]`);
 
 	// Do some normalizations:
 	// 	- if colors are 16-bit, normalize them down to 8-bit

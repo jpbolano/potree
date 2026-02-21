@@ -73,6 +73,8 @@ let shaders = [
 	"src/materials/shaders/edl.fs",
 	"src/materials/shaders/blur.vs",
 	"src/materials/shaders/blur.fs",
+	"src/materials/shaders/classification_paint.vs",
+	"src/materials/shaders/classification_paint.fs",
 ];
 
 // For development, it is now possible to use 'gulp webserver'

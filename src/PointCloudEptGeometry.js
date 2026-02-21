@@ -133,12 +133,13 @@ export class PointCloudEptGeometry extends BaseGeometry {
 		return { cube, boundsConforming, spacing, srs }
 	}
 
-	constructor(base, ept) {
+	constructor(base, ept, classificationAddon = null) {
 		super(PointCloudEptGeometry.parse(ept))
 
 		this.type = 'ept';
 		this.base = base;
 		this.ept = ept;
+		this.classificationAddon = classificationAddon;
 
 		this.loader = (() => {
 			switch (ept.dataType) {
@@ -148,6 +149,9 @@ export class PointCloudEptGeometry extends BaseGeometry {
 				default: throw new Error('Invalid data type: ' + ept.dataType)
 			}
 		})()
+		if (this.classificationAddon) {
+			console.log('✅ EPT Geometry created with classification addon:', this.classificationAddon.name);
+		}
 	}
 
 	async loadHierarchyPage(key) {
@@ -190,6 +194,10 @@ export class PointCloudCopcGeometryNode extends PointCloudTreeNode {
 
 		this.name = U.toPotreeName(this.key);
 		this.index = parseInt(this.name.charAt(this.name.length - 1));
+	}
+
+	get classificationAddon() {
+		return this.owner ? this.owner.classificationAddon : null;
 	}
 
 	isGeometryNode() { return true; }

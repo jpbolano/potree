@@ -107,7 +107,13 @@ export class PointCloudMaterial extends THREE.RawShaderMaterial {
 			clipPolygons:		{ type: "3fv", value: [] },
 			clipPolygonVCount:	{ type: "iv", value: [] },
 			clipPolygonVP:		{ type: "Matrix4fv", value: [] },
-
+			paintPolygonCount: { type: "i", value: 0 },
+			paintPolygons: { type: "3fv", value: [] },
+			paintPolygonVCount: { type: "iv", value: [] },
+			paintPolygonWVP: { type: "Matrix4fv", value: [] },
+			paintSourceClasses: { type: "fv1", value: new Float32Array(32) },
+			paintSourceClassCount: { type: "1f", value: 0 },
+			paintTargetClass: { type: "1f", value: 0 },
 			visibleNodes:		{ type: "t", value: this.visibleNodesTexture },
 			pcIndex:			{ type: "f", value: 0 },
 			gradient:			{ type: "t", value: this.gradientTexture },
@@ -317,6 +323,38 @@ export class PointCloudMaterial extends THREE.RawShaderMaterial {
 			this.updateShaderSource();
 		}
 	}
+
+	setPaintPolygons(paintVolumes) {
+    console.log("setPaintPolygons called with:", paintVolumes);
+    
+    if(!paintVolumes || paintVolumes.length === 0){
+        if(this.paintVolumes && this.paintVolumes.length > 0){
+            this.removeDefine('num_paintpolygons');
+            this.paintVolumes = [];
+            this.uniforms.paintPolygonCount.value = 0;
+            this.updateShaderSource();
+        }
+        return;
+    }
+
+    // Store reference to paint volumes
+    this.paintVolumes = paintVolumes;
+
+    const oldCount = this.uniforms.paintPolygonCount.value;
+    const newCount = paintVolumes.length;
+    
+    // Always update the define when count changes or when first setting
+    if(oldCount !== newCount) {
+        const countToUse = Math.max(1, newCount);
+        this.setDefine('num_paintpolygons', `#define num_paintpolygons ${countToUse}`);
+        console.log("Set define num_paintpolygons to:", countToUse);
+    }
+
+    this.uniforms.paintPolygonCount.value = newCount;
+    
+    console.log("paintPolygonCount set to:", newCount);
+    console.log("Current defines:", Array.from(this.defines.entries()));
+}
 	
 	get gradient(){
 		return this._gradient;
@@ -371,7 +409,6 @@ export class PointCloudMaterial extends THREE.RawShaderMaterial {
 		let valuesChanged = false;
 
 		for (let i = 0; i < width; i++) {
-
 			let color;
 			let visible = true;
 

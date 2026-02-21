@@ -277,7 +277,8 @@ export class MeasuringTool extends EventDispatcher{
 				let scale = (70 / pr);
 
 				if(Potree.debug.scale){
-					scale = (Potree.debug.scale / pr);
+					scale = (Potree.debug.scale/ pr);
+					// console.log(`scale: ${scale}, pr: ${pr}, distance: ${distance}, Potree.debug.scale: ${Potree.debug.scale}`);
 				}
 
 				label.scale.set(scale, scale, scale);

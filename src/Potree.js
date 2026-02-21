@@ -148,7 +148,7 @@ export function loadPointCloud(path, name, callback){
 					let pointcloud = new PointCloudOctree(geometry);
 					resolve({type: 'pointcloud_loaded', pointcloud: pointcloud});
 				}
-			});
+			}, { enableClassificationAddon: false });
 		} else if (path.includes('.copc.laz')) {
 			CopcLoader.load(path, function(geometry) {
 				if (!geometry) {

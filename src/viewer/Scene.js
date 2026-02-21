@@ -35,7 +35,8 @@ export class Scene extends EventDispatcher{
 		this.orientedImages = [];
 		this.images360 = [];
 		this.geopackages = [];
-		
+		this.paintVolumes = [];	
+
 		this.fpControls = null;
 		this.orbitControls = null;
 		this.earthControls = null;
@@ -266,6 +267,36 @@ export class Scene extends EventDispatcher{
 			});
 		}
 	};
+
+	// In your Scene class
+
+	addPaintVolume(volume) {
+		this.paintVolumes = this.paintVolumes || [];
+		this.paintVolumes.push(volume);
+		this.dispatchEvent({
+			type: "paint_volume_added",
+			volume: volume
+		});
+	}
+
+	removePaintVolume(volume) {
+		if(!this.paintVolumes) return;
+		
+		let index = this.paintVolumes.indexOf(volume);
+		if(index > -1) {
+			this.paintVolumes.splice(index, 1);
+			
+			// Clear paint from all point clouds
+			for(let pointcloud of this.pointclouds) {
+				pointcloud.material.setPaintPolygons([]);
+			}
+			
+			this.dispatchEvent({
+				type: "paint_volume_removed",
+				volume: volume
+			});
+		}
+	}
 	
 	addMeasurement(measurement){
 		measurement.lengthUnit = this.lengthUnit;
